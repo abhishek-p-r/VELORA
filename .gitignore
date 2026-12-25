@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.dart_tool/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+admin-dashboard/dist/
+admin-dashboard/node_modules/
+backend-api/node_modules/
+mobile_app/build/
+mobile_app/.dart_tool/

@@ -1,0 +1,142 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Helper Functions ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().role == 'admin';
+    }
+
+    function isApprovedDealer() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().role == 'dealer'
+        && exists(/databases/$(database)/documents/dealers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/dealers/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    // ---- Users Collection ----
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      // Users can create their own profile ONLY with role 'customer' or 'dealer' (never 'admin')
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['customer', 'dealer']
+        && request.resource.data.isActive == true;
+
+      // Users can update profile fields (name, phone, fcmToken) but NEVER role or isActive
+      allow update: if isAdmin() || (
+        isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive', 'uid'])
+      );
+
+      allow delete: if isAdmin();
+
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // ---- Dealers Collection ----
+    match /dealers/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      // Dealers can apply with status strictly 'pending'
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.status == 'pending';
+
+      // Only admin can approve/reject dealers or edit status
+      allow update: if isAdmin() || (
+        isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'approvedBy', 'approvedAt', 'uid'])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- Products Collection ----
+    match /products/{productId} {
+      // Publicly readable catalog (dealerPrice filtering handled in UI & verified on backend orders)
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- Coupons Collection ----
+    match /coupons/{code} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- Carts Collection ----
+    match /carts/{uid} {
+      allow read, write: if isOwner(uid) || isAdmin();
+    }
+
+    // ---- Orders Collection ----
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      // Client may create an order ONLY in PLACED + PENDING/COD_PENDING state (never pre-paid!)
+      // Verified Razorpay orders are created/updated via backend-api Admin SDK.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'PLACED'
+        && request.resource.data.paymentStatus in ['PENDING', 'COD_PENDING']
+        && (
+          request.resource.data.orderType == 'customer'
+          || (request.resource.data.orderType == 'dealer' && isApprovedDealer())
+        );
+
+      // Only Admin (or Backend Admin SDK) can change status, paymentStatus, or totals
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---- Payments Collection ----
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      // Created/verified by backend-api Admin SDK or Admin only
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- Service Requests Collection ----
+    match /service_requests/{requestId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'OPEN';
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'CANCELLED'
+        && resource.data.status == 'OPEN'
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---- Notifications Collection ----
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow create, delete: if isAdmin();
+    }
+  }
+}

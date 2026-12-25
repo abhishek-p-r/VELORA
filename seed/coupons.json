@@ -1,0 +1,38 @@
+[
+  {
+    "code": "PURE10",
+    "title": "10% Off First Purifier Order",
+    "discountPercent": 10,
+    "maxDiscount": 2000,
+    "minOrderAmount": 2500,
+    "isActive": true,
+    "expiresAt": "2027-12-31T23:59:59Z"
+  },
+  {
+    "code": "AQUA15",
+    "title": "15% Off RO & UV Systems",
+    "discountPercent": 15,
+    "maxDiscount": 3000,
+    "minOrderAmount": 8000,
+    "isActive": true,
+    "expiresAt": "2027-12-31T23:59:59Z"
+  },
+  {
+    "code": "FILTER20",
+    "title": "20% Off Filters & Membranes",
+    "discountPercent": 20,
+    "maxDiscount": 800,
+    "minOrderAmount": 1000,
+    "isActive": true,
+    "expiresAt": "2027-12-31T23:59:59Z"
+  },
+  {
+    "code": "DEALER5",
+    "title": "Extra 5% Dealer Bulk Rebate",
+    "discountPercent": 5,
+    "maxDiscount": 5000,
+    "minOrderAmount": 25000,
+    "isActive": true,
+    "expiresAt": "2027-12-31T23:59:59Z"
+  }
+]
